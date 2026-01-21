@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VisionPal - Deteksi Obat & Minyak</title>
+    <title>VisionPal - Smart Audio Guide</title>
     <style>
-        /* CSS High Contrast untuk Aksesibilitas */
+        /* Desain Kontras Tinggi untuk Aksesibilitas */
         body {
-            font-family: 'Arial', sans-serif;
-            background-color: #121212; /* Gelap total */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #000000; /* Hitam pekat */
             color: #ffffff;
             display: flex;
             flex-direction: column;
@@ -16,100 +16,131 @@
             justify-content: center;
             min-height: 100vh;
             margin: 0;
-            text-align: center;
+            overflow: hidden;
         }
 
-        h1 { color: #4dabf7; margin-bottom: 5px; }
-        .subtitle { color: #aaa; margin-bottom: 30px; font-size: 14px; }
+        h1 { color: #4dabf7; margin: 0 0 10px 0; letter-spacing: 2px; }
+        p { color: #888; font-size: 14px; margin-bottom: 30px; }
 
-        /* Container Kamera */
+        /* Frame Kamera */
+        #webcam-wrapper {
+            position: relative;
+            padding: 5px;
+            background: linear-gradient(45deg, #4dabf7, #ffd43b);
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(77, 171, 247, 0.4);
+        }
+
         #webcam-container {
-            border: 4px solid #ffd43b; /* Warna kuning kontras */
-            border-radius: 10px;
+            border-radius: 8px;
+            overflow: hidden;
             width: 300px;
             height: 300px;
-            background: #000;
-            overflow: hidden;
-            margin-bottom: 20px;
+            background-color: #222;
         }
 
-        /* Tampilan Hasil Teks Besar */
-        #label-container {
-            font-size: 40px;
+        /* Area Teks Hasil */
+        #result-area {
+            margin-top: 30px;
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: #1a1a1a;
+            border-radius: 15px;
+            border: 1px solid #333;
+            padding: 20px;
+        }
+
+        .label-detect {
+            font-size: 14px;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .object-name {
+            font-size: 32px;
             font-weight: bold;
-            color: #ffd43b; /* Kuning agar mudah dibaca */
-            min-height: 50px;
-            padding: 10px;
-            background-color: #333;
-            width: 80%;
-            border-radius: 10px;
+            color: #ffd43b; /* Warna Kuning Terang */
         }
 
         /* Tombol Mulai */
-        button {
+        .btn-start {
+            margin-bottom: 20px;
             padding: 15px 40px;
             font-size: 18px;
-            background-color: #4dabf7;
-            color: white;
+            font-weight: bold;
+            color: #000;
+            background-color: #ffd43b;
             border: none;
             border-radius: 50px;
             cursor: pointer;
-            margin-bottom: 20px;
-            font-weight: bold;
+            transition: transform 0.2s;
         }
-        button:hover { background-color: #337ab7; }
+        .btn-start:hover { transform: scale(1.05); background-color: #fcc419; }
+
     </style>
 </head>
 <body>
 
-    <h1>VisionPal</h1>
-    <div class="subtitle">Asisten Cerdas Tunanetra</div>
+    <h1>VISION PAL</h1>
+    <p>Asisten Suara untuk Tunanetra</p>
 
-    <button type="button" onclick="init()" id="start-btn">Mulai Deteksi</button>
+    <button class="btn-start" onclick="init()" id="startBtn">🔴 MULAI KAMERA</button>
 
-    <div id="webcam-container"></div>
-    <div id="label-container">Menunggu...</div>
+    <div id="webcam-wrapper">
+        <div id="webcam-container"></div>
+    </div>
+    
+    <div id="result-area">
+        <div class="label-detect">Mendeteksi:</div>
+        <div class="object-name" id="label-container">...</div>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
 
     <script type="text/javascript">
-        // ==========================================================
-        // ⚠️ PASTE URL MODEL ANDA DI SINI ⚠️
-        const URL = "https://teachablemachine.withgoogle.com/models/cdwahLyy8/";
-        // ==========================================================
+        // ===============================================================
+        // 👇 GANTI URL DI BAWAH INI DENGAN URL MODEL ANDA SENDIRI 👇
+        const URL = "https://teachablemachine.withgoogle.com/models/CONTOH_URL_ANDA/";
+        // ===============================================================
 
         let model, webcam, labelContainer, maxPredictions;
-        let lastSpoken = "";     // Untuk mencegah suara berulang
-        let isSpeaking = false;  // Status apakah sedang bicara
-        
-        // Inisialisasi Suara Browser
-        const synth = window.speechSynthesis;
+        let lastSpokenItem = ""; // Mengingat barang terakhir agar tidak spam suara
+        const synth = window.speechSynthesis; // Fitur suara browser
 
         async function init() {
             const modelURL = URL + "model.json";
             const metadataURL = URL + "metadata.json";
 
-            // Sembunyikan tombol
-            document.getElementById("start-btn").style.display = "none";
-            document.getElementById("label-container").innerHTML = "Memuat...";
+            // UI Update
+            document.getElementById("startBtn").style.display = "none";
+            document.getElementById("label-container").innerText = "Memuat AI...";
 
-            // Load Model
+            // 1. Load Model
             model = await tmImage.load(modelURL, metadataURL);
             maxPredictions = model.getTotalClasses();
 
-            // Setup Webcam
+            // 2. Setup Webcam
             const flip = true; 
             webcam = new tmImage.Webcam(300, 300, flip); 
             await webcam.setup(); 
             await webcam.play();
             window.requestAnimationFrame(loop);
 
+            // Tampilkan Webcam
             document.getElementById("webcam-container").appendChild(webcam.canvas);
-            labelContainer = document.getElementById("label-container");
-            labelContainer.innerHTML = "Siap";
             
-            speak("Vision Pal aktif. Silakan tunjukkan barang.");
+            // Tes Suara Awal
+            speak("Vision Pal siap. Silakan arahkan obat atau minyak ke kamera.");
+            document.getElementById("label-container").innerText = "Siap Deteksi";
         }
 
         async function loop() {
@@ -118,60 +149,68 @@
             window.requestAnimationFrame(loop);
         }
 
+        // --- FUNGSI UTAMA AI ---
         async function predict() {
             const prediction = await model.predict(webcam.canvas);
             
             let highestProb = 0;
-            let bestClassName = "";
+            let bestClass = "";
 
-            // Cari probabilitas tertinggi
+            // Mencari prediksi tertinggi
             for (let i = 0; i < maxPredictions; i++) {
                 if (prediction[i].probability > highestProb) {
                     highestProb = prediction[i].probability;
-                    bestClassName = prediction[i].className;
+                    bestClass = prediction[i].className;
                 }
             }
 
-            // LOGIKA DETEKSI CERDAS
-            // 1. Threshold: Harus yakin di atas 95%
+            // --- BAGIAN PENGATURAN SUARA BERDASARKAN OBJEK ---
+            const resultText = document.getElementById("label-container");
+            
+            // Kita hanya bereaksi jika yakin > 95%
             if (highestProb > 0.95) {
-                
-                labelContainer.innerHTML = bestClassName;
+                resultText.innerText = bestClass; // Tampilkan nama di layar
 
-                // 2. Filter: Jangan sebut "Kosong"
-                // 3. Debounce: Jangan sebut barang yang sama berulang kali berturut-turut
-                if (bestClassName !== "Kosong" && bestClassName !== lastSpoken) {
+                // Cek apakah barangnya berubah dari yang terakhir disebut?
+                if (bestClass !== lastSpokenItem) {
                     
-                    // Membuat kalimat natural
-                    let kalimat = "";
-                    if (bestClassName === "Minyak Kayu Putih") {
-                        kalimat = "Ini adalah Minyak Kayu Putih";
-                    } else if (bestClassName === "Minyak Gosok") {
-                        kalimat = "Ini adalah Minyak Gosok. Hati-hati panas.";
-                    } else if (bestClassName === "Obat") {
-                        kalimat = "Ini adalah Obat.";
-                    } else {
-                        kalimat = "Terdeteksi " + bestClassName;
+                    // 1. Jika terdeteksi MINYAK KAYU PUTIH
+                    if (bestClass === "Minyak Kayu Putih") {
+                        speak("Ini Minyak Kayu Putih.");
+                        lastSpokenItem = bestClass;
+                    } 
+                    // 2. Jika terdeteksi MINYAK GOSOK
+                    else if (bestClass === "Minyak Gosok") {
+                        speak("Awas, ini Minyak Gosok. Rasanya panas.");
+                        lastSpokenItem = bestClass;
                     }
-
-                    speak(kalimat);
-                    lastSpoken = bestClassName; // Kunci agar tidak diulang
-                }
-
-                // Jika mendeteksi Kosong, reset 'lastSpoken' agar jika barang didekatkan lagi, dia mau bicara lagi
-                if (bestClassName === "Kosong") {
-                    labelContainer.innerHTML = "...";
-                    lastSpoken = ""; 
+                    // 3. Jika terdeteksi OBAT
+                    else if (bestClass === "Obat") {
+                        speak("Ini adalah obat. Pastikan diminum sesuai resep dokter.");
+                        lastSpokenItem = bestClass;
+                    }
+                    // 4. Jika KOSONG (Tidak ada barang)
+                    else if (bestClass === "Kosong") {
+                        // Jangan bicara apa-apa, tapi reset 'lastSpokenItem' 
+                        // supaya kalau barang tadi didekatkan lagi, dia mau ngomong lagi.
+                        lastSpokenItem = ""; 
+                        resultText.innerText = "...";
+                    }
                 }
             }
         }
 
+        // --- FUNGSI MENGELUARKAN SUARA ---
         function speak(text) {
-            if (synth.speaking) return; // Jangan tumpuk suara
-            
+            // Batalkan antrian suara sebelumnya agar responsif
+            if (synth.speaking) {
+                synth.cancel();
+            }
+
             const utterThis = new SpeechSynthesisUtterance(text);
-            utterThis.lang = 'id-ID'; // Set Bahasa Indonesia
-            utterThis.rate = 1.0;     // Kecepatan normal
+            utterThis.lang = 'id-ID'; // Bahasa Indonesia
+            utterThis.rate = 0.9;     // Kecepatan sedikit lambat agar jelas
+            utterThis.pitch = 1.0;    // Nada normal
             
             synth.speak(utterThis);
         }
